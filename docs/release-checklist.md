@@ -22,4 +22,4 @@ Run the same audio in the same direction on the same device using the frozen pri
 
     python tools/compare_reports.py --private private.json --public public.json
 
-Record the SHA-256 of the identical input and all model assets separately, and verify audio and offline operation. Text equality alone is insufficient to certify parity.
+The comparison includes the input hash, model fingerprint, model-manifest hash, platform tag, text and decision. It separately reports identical committed WAV bytes. Independently verify the same physical device, software/precision settings, audio quality and offline operation. Report equality alone is insufficient to certify parity.
