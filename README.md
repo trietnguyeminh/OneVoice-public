@@ -1,37 +1,56 @@
 # OneVoice — Offline Speech Translation (Inference Edition)
 
-OneVoice is a Vietnamese–English bidirectional, safety-aware speech translation research project. This repository is intended for distribution and use of the inference runtime, not for training or reproduction of the research process.
+Vietnamese–English bidirectional speech translation, designed for local, safety-aware inference. This repository contains the distribution interface and verification tools, not the training or research source.
+
+**Release status: inference launcher available; production model/runtime bundle not published.** The launcher alone cannot recognize, translate or synthesize speech. No substitute model or cloud fallback is used.
 
 ## System components
 
 | Component | Role |
 |---|---|
-| Audio frontend | Audio capture and preparation |
+| Audio frontend | Audio input and preparation |
 | ASR (Automatic Speech Recognition) | Speech to source text |
 | MT (Machine Translation) | Vietnamese ↔ English translation |
-| Semantic verification | Check critical information and flag unsafe output |
-| TTS (Text-to-Speech) | Synthesize target-language speech |
-| Edge runtime | Local orchestration and offline inference |
-| Evaluation | Public-facing functional and parity checks |
+| Semantic verification | Preserve critical information; return COMMIT or FLAG |
+| TTS (Text-to-Speech) | Accepted translation to local audio |
+| Edge runtime | Compiled local engine and model execution |
+| Evaluation | Integrity, report comparison and release acceptance |
 
-## Release status
+The public file-mode interface accepts an audio file, an explicit translation direction and an output WAV path. Live microphone/streaming interaction, target-device acceleration and full performance parity are not established by this interface.
 
-**Inference runtime pending packaging and validation.** This repository is not yet a standalone runnable distribution. The earlier research prototype is not a substitute for the final inference engine.
+## Install and run
 
-Planned distribution: a platform-specific compiled runtime, approved model assets, versioned integrity manifest, user-facing launcher and documentation. Training notebooks, private datasets, experiment logs, custom algorithm source and credentials are excluded.
+Requires Python 3.11+ (standard library only for the launcher) and a trusted, platform-specific OneVoice bundle containing the executable, model assets and versioned manifest. No production bundle is linked here yet.
 
-The goal is functional parity with a frozen internal release on identical hardware and settings. Parity is not yet demonstrated for this public package. No full-device latency, power or NPU claim is made here.
+```bash
+git clone https://github.com/trietnguyeminh/OneVoice-public.git
+cd OneVoice-public
+python infer.py --bundle runtime --check
+python infer.py --bundle runtime --direction vi_en --input input.wav --output translated.wav
+python infer.py --bundle runtime --direction en_vi --input english.wav --output vietnamese.wav
+```
 
-## Offline use
+Obtain the manifest SHA-256 through a trusted release channel and supply `--manifest-sha256 HASH` to check the expected value. Local file integrity checks alone do not authenticate the publisher. Run only trusted executables.
 
-Model provisioning may require an initial download. Inference must use local files and must not require an internet connection. A missing runtime or model must fail explicitly rather than silently switching to a different model or cloud service.
+The launcher checks the bundle and required model files before running. It returns JSON diagnostics. Accepted results produce a WAV at a new output path; flagged turns do not publish an audio file. Exit codes: 0 accepted or verified, 3 flagged, 2 invalid or unavailable.
 
-## Release checks
+## Verify and compare
 
-- Both translation directions and local audio output
-- Critical-information handling and explicit flags
-- Model/version integrity and public/private output parity
-- Offline execution and measured latency on the target platform
-- Third-party redistribution permissions and notices
+```bash
+python -m unittest discover -s tests -v
+python tools/compare_reports.py --private private.json --public public.json
+```
 
-Distribution of compiled software and model weights does not guarantee protection against reverse engineering. Model assets and software licenses must be reviewed before publication.
+The tests use synthetic fixtures and mocked runtime responses; they do not measure speech recognition or translation quality. The comparison checks input and model fingerprints, text and decision, and separately reports identical audio bytes. Offline behavior, latency, memory, audio quality and target hardware must be independently tested.
+
+## Distribution boundary
+
+| Public distribution | Not included |
+|---|---|
+| Launcher, documentation, tests and diagnostic comparison | Training notebooks, datasets, private benchmark sets |
+| Approved compiled runtime and model assets (pending release) | Proprietary algorithm source, logs, credentials and private research history |
+
+Same frozen models and execution behavior are the intended parity target. No claim of measured parity, device validation, real-time speed or NPU acceleration is made. Compiled code and model weights can be reverse engineered. Redistribution rights must be checked before publishing binaries or weights.
+
+- [Runtime contract](docs/runtime-contract.md)
+- [Release acceptance checklist](docs/release-checklist.md)
