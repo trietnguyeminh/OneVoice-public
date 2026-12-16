@@ -104,6 +104,8 @@ def verify_bundle(root, expected_manifest=None):
             seen.add(name)
     if seen != {name for name in files if name.startswith("models/")}:
         raise ValueError("Unassigned model asset")
+    fingerprint = hashlib.sha256(json.dumps({role: sorted((name, files[name].lower()) for name in paths) for role, paths in assets.items()}, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     return exe, models, {"release_id": release, "platform": manifest["platform"],
+                        "model_fingerprint": fingerprint, "model_manifest_sha256": digest(models),
                         "manifest_sha256": manifest_hash, "verified_files": len(files),
                         "trusted_hash_checked": expected_manifest is not None}
