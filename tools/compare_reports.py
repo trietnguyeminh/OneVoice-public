@@ -1,9 +1,12 @@
 """Compare public/private inference reports from the same audio and hardware."""
 import argparse
 import json
+import re
 from pathlib import Path
 
-FIELDS = ("release_id", "platform", "direction", "source_text", "translation", "status")
+FIELDS = ("release_id", "platform", "direction", "input_sha256", "model_fingerprint",
+          "model_manifest_sha256", "source_text", "translation", "status")
+HASH_FIELDS = ("input_sha256", "model_fingerprint", "model_manifest_sha256")
 
 
 def compare(left, right):
@@ -14,10 +17,15 @@ def compare(left, right):
             raise ValueError("Missing required diagnostic fields")
         if report["direction"] not in ("vi_en", "en_vi") or report["status"] not in ("COMMIT", "FLAG"):
             raise ValueError("Invalid direction or decision")
+        if not all(re.fullmatch(r"[a-f0-9]{64}", report[key]) for key in HASH_FIELDS):
+            raise ValueError("Invalid input or model fingerprint")
+        if report["status"] == "COMMIT" and not re.fullmatch(r"[a-f0-9]{64}", str(report.get("output_sha256", ""))):
+            raise ValueError("Missing committed audio SHA-256")
     differences = {field: {"private": left[field], "public": right[field]}
                    for field in FIELDS if left[field] != right[field]}
     return {"text_and_decision_match": not differences, "differences": differences,
-            "scope": "Report comparison only. Does not establish model identity, audio parity, latency, or offline operation."}
+            "audio_bytes_match": (left.get("output_sha256") == right.get("output_sha256")) if left["status"] == right["status"] == "COMMIT" else None,
+            "scope": "Report and asset-fingerprint comparison only. Does not establish hardware, perceived speech quality, latency, or offline operation."}
 
 
 def main():
