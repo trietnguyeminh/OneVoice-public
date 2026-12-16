@@ -1,13 +1,14 @@
 """Launch a trusted local OneVoice inference bundle; no model fallback."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import wave
 
-from bundle import read_json, verify_bundle
+from bundle import digest, verify_bundle
 
 
 def valid_wav(path):
@@ -28,12 +29,15 @@ def run(args):
     audio = args.input.resolve(strict=True)
     if not audio.is_file():
         raise ValueError("Input must be an audio file")
+    if args.output.is_symlink():
+        raise ValueError("Output cannot be a symlink")
     out = args.output.resolve()
     if out == audio or out.exists() or out.is_relative_to(root):
         raise ValueError("Output must be a new path outside the bundle")
     if out.suffix.lower() != ".wav":
         raise ValueError("Output must have a .wav extension")
     out.parent.mkdir(parents=True, exist_ok=True)
+    metadata["input_sha256"] = digest(audio)
     env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                HF_DATASETS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
     with tempfile.TemporaryDirectory(prefix=".onevoice-", dir=out.parent) as temp:
@@ -64,6 +68,7 @@ def run(args):
             raise ValueError("Runtime did not produce a regular WAV")
         valid_wav(staged)
         # Atomic, no-overwrite publication on the same filesystem.
+        metadata["output_sha256"] = digest(staged)
         os.link(staged, out)
     print(json.dumps({**report, **metadata}, ensure_ascii=False))
     return 0
@@ -81,7 +86,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not args.check and not all((args.direction, args.input, args.output)):
         parser.error("--direction, --input and --output are required for inference")
-    if args.timeout <= 0:
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be positive")
     try:
         return run(args)
